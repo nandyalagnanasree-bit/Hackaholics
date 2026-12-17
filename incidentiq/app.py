@@ -288,6 +288,26 @@ with investigate:
         if dependency_trace["chains"]:
             for chain_index, chain in enumerate(dependency_trace["chains"], start=1):
                 st.markdown(f"**Path {chain_index}:** " + " → ".join(chain))
+            st.markdown("**Interactive service dependency map**")
+            graph_lines = [
+                "digraph IncidentDependencies {",
+                '  graph [rankdir=LR, bgcolor="transparent", pad="0.25", nodesep="0.45", ranksep="0.65"];',
+                '  node [shape=box, style="rounded,filled", fontname="Arial", color="#64748b", fillcolor="#e2e8f0", fontcolor="#0f172a", margin="0.16,0.10"];',
+                '  edge [color="#64748b", penwidth="1.6", arrowsize="0.8"];',
+                '  "' + dependency_trace["root"].replace('"', '') + '" [fillcolor="#f59e0b", color="#b45309", penwidth="2"];'
+            ]
+            seen_edges = set()
+            for chain in dependency_trace["chains"]:
+                for source, target in zip(chain, chain[1:]):
+                    edge = (source, target)
+                    if edge not in seen_edges:
+                        seen_edges.add(edge)
+                        source_label = source.replace('"', '')
+                        target_label = target.replace('"', '')
+                        graph_lines.append('  "' + source_label + '" -> "' + target_label + '";')
+            graph_lines.append("}")
+            st.graphviz_chart("\n".join(graph_lines), use_container_width=True)
+            st.caption("Amber node = mapped starting component. Arrows show illustrative downstream dependencies, not live-discovered infrastructure.")
             st.markdown("**Potential downstream components**")
             st.write(" · ".join(dependency_trace["downstream"]))
         else:
