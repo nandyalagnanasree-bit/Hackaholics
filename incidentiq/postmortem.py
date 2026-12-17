@@ -7,8 +7,8 @@ def build_postmortem(incident_id, filename, result, timeline, impact, root_analy
         "",
         f"- **Incident ID:** #{incident_id}",
         f"- **Source:** {filename}",
-        f"- **Severity:** {result.get("severity", "Unknown")}",
-        f"- **Category:** {result.get("category", "Unknown")}",
+        f"- **Severity:** {result.get('severity', 'Unknown')}",
+        f"- **Category:** {result.get('category', 'Unknown')}",
         f"- **Analysis mode:** {status}",
         "",
         "## Executive summary",
@@ -17,16 +17,16 @@ def build_postmortem(incident_id, filename, result, timeline, impact, root_analy
         "## Root-cause assessment",
         str(result.get("root_cause") or "No root-cause hypothesis available."),
         "",
-        f"- **Evidence status:** {root_analysis.get("status", "Not available")}",
-        f"- **Signal strength:** {root_analysis.get("confidence", "Not available")}",
+        f"- **Evidence status:** {root_analysis.get('status', 'Not available')}",
+        f"- **Signal strength:** {root_analysis.get('confidence', 'Not available')}",
         str(root_analysis.get("explanation") or ""),
         "",
         "> Root-cause statements are hypotheses based on available logs, not confirmed facts.",
         "",
         "## Impact assessment",
-        f"- **Estimated impact:** {impact.get("level", "Unknown")}",
-        f"- **Primary components:** {", ".join(impact.get("primary_services", [])) or "Not identified"}",
-        f"- **Potential dependent services:** {", ".join(impact.get("potential_services", [])) or "Not identified"}",
+        f"- **Estimated impact:** {impact.get('level', 'Unknown')}",
+        f"- **Primary components:** {", ".join(impact.get('primary_services', [])) or "Not identified"}",
+        f"- **Potential dependent services:** {", ".join(impact.get('potential_services', [])) or "Not identified"}",
         str(impact.get("reason") or ""),
         "",
         "> Service impact is an estimate from category templates and log signals; it is not live topology telemetry.",
@@ -35,7 +35,7 @@ def build_postmortem(incident_id, filename, result, timeline, impact, root_analy
     ]
     if timeline:
         for event in timeline[:100]:
-            lines.append(f"- `{event.get("time_label", "Unknown time")}` **{event.get("level", "Info")}** — {event.get("event", "")}")
+            lines.append(f"- `{event.get("time_label", "Unknown time")}` **{event.get('level', 'Info')}** — {event.get('event', '')}")
     else:
         lines.append("- No readable events were extracted.")
     lines.extend(["", "## Evidence observed in logs"])
