@@ -315,17 +315,19 @@ with history:
                         st.success("Verified fix: " + row[7])
     else:
         st.info("No incidents saved yet. Analyze a log to create the first record.")
-        st.subheader("Remediation approval audit trail")
-        con = database()
-        approvals = con.execute(
-            "SELECT incident_id,action,approved_at,approver FROM action_approvals ORDER BY id DESC"
-        ).fetchall()
-        con.close()
-        if approvals:
-            audit_frame = pd.DataFrame(approvals, columns=["Incident ID", "Approved action", "Approved at", "Approver"])
-            st.dataframe(audit_frame, use_container_width=True, hide_index=True)
-        else:
-            st.info("No remediation plans have been approved yet.")
+
+    st.divider()
+    st.subheader("Remediation approval audit trail")
+    con = database()
+    approvals = con.execute(
+        "SELECT incident_id,action,approved_at,approver FROM action_approvals ORDER BY id DESC"
+    ).fetchall()
+    con.close()
+    if approvals:
+        audit_frame = pd.DataFrame(approvals, columns=["Incident ID", "Approved action", "Approved at", "Approver"])
+        st.dataframe(audit_frame, use_container_width=True, hide_index=True)
+    else:
+        st.info("No remediation plans have been approved yet.")
 
 with about:
     st.write("IncidentIQ combines log parsing, Gemini-assisted reasoning, and persistent SQLite incident history.")
