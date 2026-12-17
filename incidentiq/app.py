@@ -148,35 +148,25 @@ st.caption("AI-powered incident investigation · Evidence-based root cause analy
 investigate, history, about = st.tabs(["🔎 Investigate", "🧠 Incident Memory", "ℹ️ About"])
 
 with investigate:
-    with st.expander("☁️ Azure Monitor — fetch cloud application logs"):
-        st.caption("Optional integration. Requires an Azure Log Analytics workspace and an authenticated Azure identity with Log Analytics Reader access.")
-        workspace_id = st.text_input("Log Analytics workspace ID", value=config("AZURE_LOG_ANALYTICS_WORKSPACE_ID"), help="Workspace ID, not the workspace name.")
-        default_query = 'AppTraces | where TimeGenerated > ago(1h) | project TimeGenerated, SeverityLevel, Message | order by TimeGenerated desc | take 200'
-        azure_query = st.text_area("Read-only KQL query", value=default_query, height=110)
-        if st.button("Fetch logs from Azure Monitor"):
-            if not workspace_id.strip():
-                st.warning("Enter your Log Analytics workspace ID first.")
-            else:
-                with st.spinner("Connecting to Azure Monitor..."):
-                    from azure_logs import fetch_workspace_logs
-                    fetched, message = fetch_workspace_logs(workspace_id.strip(), azure_query.strip())
-                if fetched:
-                    st.session_state["azure_log_text"] = fetched
-                    st.success(message)
-                else:
-                    st.error(message)
-        if st.session_state.get("azure_log_text"):
-            st.caption("Azure logs fetched and ready for investigation. Click Analyze incident below.")
-            st.code(st.session_state["azure_log_text"][:3000])
+    with st.expander("🎮 Live incident simulator — generate a safe demo"):
+        st.caption("Creates clearly labelled synthetic application logs. No real service is contacted or changed.")
+        from incident_scenarios import SCENARIOS, build_scenario
+        scenario_name = st.selectbox("Choose an incident scenario", list(SCENARIOS.keys()))
+        if st.button("Generate simulated incident", use_container_width=True):
+            st.session_state["demo_log_text"] = build_scenario(scenario_name)
+            st.session_state["demo_scenario_name"] = scenario_name
+            st.success(f"Generated: {scenario_name}. Review the logs below, then click Analyze incident.")
+        if st.session_state.get("demo_log_text"):
+            st.code(st.session_state["demo_log_text"], language="text")
 
     upload = st.file_uploader("Upload application logs", type=["log", "txt", "csv"])
-    pasted = st.text_area("Or paste log content", height=180, placeholder="Paste application logs here...")
+    pasted = st.text_area("Or paste log content", value=st.session_state.get("demo_log_text", ""), height=180, placeholder="Paste application logs here...", key="incident_log_input")
     if st.button("Analyze incident", type="primary", use_container_width=True):
         content = pasted.strip()
         filename = "Pasted logs"
-        if not content and st.session_state.get("azure_log_text"):
-            content = st.session_state["azure_log_text"]
-            filename = "Azure Monitor logs"
+        if content and st.session_state.get("demo_log_text") == content:
+            filename = "Simulated demo: " + st.session_state.get("demo_scenario_name", "incident")
+
         if upload is not None:
             filename = upload.name
             if upload.name.lower().endswith(".csv"):
