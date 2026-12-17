@@ -54,6 +54,7 @@ from correlation import correlate_incidents
 from impact import estimate_blast_radius
 from dependency_map import trace_dependency_chain
 from ai_guardrails import sanitize_ai_result
+from root_cause_engine import analyze_root_cause
 
 
 def recurrence_count(fingerprint):
@@ -205,6 +206,31 @@ with investigate:
         st.write(result.get("summary", ""))
         st.subheader("Likely root cause")
         st.write(result.get("root_cause", ""))
+
+        st.subheader("🧠 Correlated root-cause investigation")
+        root_analysis = analyze_root_cause(
+            st.session_state.get("incident_log_text", ""),
+            result.get("category")
+        )
+        root_a, root_b = st.columns(2)
+        root_a.metric("Evidence status", root_analysis["status"])
+        root_b.metric("Signal strength", root_analysis["confidence"])
+        st.markdown("**Leading candidate:** " + root_analysis["candidate"])
+        st.write(root_analysis["explanation"])
+        if root_analysis.get("evidence"):
+            st.markdown("**Earliest matching evidence**")
+            for item in root_analysis["evidence"]:
+                st.code("Line " + str(item["line_number"]) + ": " + item["line"])
+        if root_analysis.get("additional_cause_signals"):
+            with st.expander("Other matching cause signals"):
+                for item in root_analysis["additional_cause_signals"]:
+                    st.write("Line " + str(item["line_number"]) + ": " + item["candidate"])
+                    st.code(item["line"])
+        if root_analysis.get("downstream_symptoms"):
+            st.markdown("**Possible downstream symptoms**")
+            for item in root_analysis["downstream_symptoms"]:
+                st.write("Line " + str(item["line_number"]) + ": " + item["line"])
+        st.caption(root_analysis["notice"])
         confidence = result.get("confidence")
         if confidence is not None:
             try:
@@ -344,6 +370,15 @@ with history:
         total.metric("Total investigations", len(frame))
         critical.metric("Critical incidents", int((frame["Severity"] == "Critical").sum()))
         verified.metric("Verified fixes", int((frame["Verified"] == 1).sum()))
+
+        st.subheader("📊 Incident intelligence")
+        chart_left, chart_right = st.columns(2)
+        severity_counts = frame["Severity"].fillna("Unknown").value_counts()
+        chart_left.markdown("**Incidents by severity**")
+        chart_left.bar_chart(severity_counts)
+        category_counts = frame["Category"].fillna("Unclassified").value_counts()
+        chart_right.markdown("**Incidents by failure category**")
+        chart_right.bar_chart(category_counts)
         st.subheader("Incident trends")
         trend = frame.copy()
         trend["Day"] = pd.to_datetime(trend["Created"], errors="coerce").dt.date
