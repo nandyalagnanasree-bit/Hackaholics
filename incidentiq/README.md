@@ -10,6 +10,8 @@ IncidentIQ is an evidence-first incident investigation assistant for application
 - Hindsight recall for related past incidents and retention of human-confirmed resolutions.
 - SQLite incident history with verification status.
 - Downloadable JSON investigation report.
+- Incident-memory dashboard with severity counts, verified-fix counts, daily trend chart, and recurring fingerprint groups.
+- GitHub Actions workflow that compiles the Python project on pushes and pull requests.
 
 ## Run on Windows
 ```powershell
