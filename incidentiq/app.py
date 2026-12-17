@@ -50,6 +50,7 @@ def database():
     return con
 
 from analyzer import analyze_rules, build_timeline, incident_fingerprint
+from correlation import correlate_incidents
 
 
 def recurrence_count(fingerprint):
@@ -317,6 +318,33 @@ with history:
         repeated = recurring[recurring > 1]
         st.caption(f"{len(repeated)} recurring fingerprint group(s) detected. Fingerprints group similar normalized log text; they do not establish identical root causes.")
         st.dataframe(frame.drop(columns=["Fingerprint"]), use_container_width=True, hide_index=True)
+
+        st.subheader("🔗 Cross-incident correlation")
+        st.caption("Finds repeated failure categories and exact normalized log fingerprints across saved investigations. These are leads for human review, not proof of a shared cause.")
+        correlation_records = [
+            {"id": row[0], "created_at": row[1], "severity": row[3],
+             "category": row[4], "summary": row[5], "fingerprint": row[9]}
+            for row in rows
+        ]
+        correlation = correlate_incidents(correlation_records)
+        corr_a, corr_b = st.columns(2)
+        corr_a.metric("Incidents compared", correlation["incidents_analyzed"])
+        corr_b.metric("Repeated signature groups", len(correlation["fingerprint_groups"]))
+        if correlation["category_groups"]:
+            st.markdown("**Recurring failure categories**")
+            for group in correlation["category_groups"]:
+                with st.expander(f'{group["category"]} · {group["count"]} incidents'):
+                    st.write("Incident IDs: " + ", ".join(f'#{item}' for item in group["incident_ids"]))
+                    st.write("Observed severities: " + ", ".join(group["severities"]))
+                    for summary in group["summaries"]:
+                        st.write("• " + summary)
+        else:
+            st.info("No repeated failure categories yet. Analyze multiple incidents to build correlations.")
+        if correlation["fingerprint_groups"]:
+            st.markdown("**Exact recurring log signatures**")
+            for group in correlation["fingerprint_groups"]:
+                st.write(f'Fingerprint {group["fingerprint"]}: {group["count"]} investigations — IDs ' +
+                         ", ".join(f'#{item}' for item in group["incident_ids"]))
         search = st.text_input("Search incident history")
         if search:
             for row in rows:
