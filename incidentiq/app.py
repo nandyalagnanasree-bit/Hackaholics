@@ -49,7 +49,7 @@ def database():
     con.commit()
     return con
 
-from analyzer import analyze_rules, incident_fingerprint
+from analyzer import analyze_rules, build_timeline, incident_fingerprint
 
 
 def recurrence_count(fingerprint):
@@ -181,6 +181,7 @@ with investigate:
                 fallback = analyze_rules(content)
                 result, status = analyze_gemini(content, fallback)
                 result["fingerprint"] = incident_fingerprint(content)
+                st.session_state["incident_timeline"] = build_timeline(content)
                 incident_id = save_incident(filename, result)
                 st.session_state["incident_id"] = incident_id
                 st.session_state["recurrence_count"] = recurrence_count(result["fingerprint"])
@@ -217,6 +218,19 @@ with investigate:
             with st.expander("Other possible failure areas"):
                 for hypothesis in alternatives:
                     st.write(f"**{hypothesis['category']}** — signals: {', '.join(hypothesis['matched_signals'])}")
+        st.subheader("🕒 Incident event timeline")
+        timeline_events = st.session_state.get("incident_timeline", [])
+        if timeline_events:
+            timeline_frame = pd.DataFrame([
+                {"Time": event["time_label"], "Level": event["level"],
+                 "Event": event["event"], "Log line": event["line_number"]}
+                for event in timeline_events
+            ])
+            st.dataframe(timeline_frame, use_container_width=True, hide_index=True)
+            st.caption("Events are ordered by parsed timestamps when available; otherwise original log order is preserved.")
+        else:
+            st.info("No readable log events were found for the timeline.")
+
         st.subheader("Evidence from logs")
         for line in result.get("evidence", []):
             st.code(str(line))
