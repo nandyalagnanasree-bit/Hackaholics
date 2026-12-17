@@ -74,11 +74,17 @@ def incident_fingerprint(log_text):
     """Stable SHA-256 fingerprint to group recurring log signatures."""
     normalized = []
     for line in log_text.splitlines():
-        line = re.sub(r"\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}", "<TIMESTAMP>", line)
-        line = re.sub(r"\\b\\d+\\b", "<N>", line)
+        line = re.sub(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", "<TIMESTAMP>", line)
+        line = re.sub(r"\b\d+\b", "<N>", line)
         normalized.append(line.strip().lower())
-    signature = "\\n".join(line for line in normalized if line)
+    signature = "\n".join(line for line in normalized if line)
     return hashlib.sha256(signature.encode("utf-8")).hexdigest()[:16]
+
+def recurrence_count(fingerprint):
+    con = database()
+    count = con.execute("SELECT COUNT(*) FROM incidents WHERE fingerprint=?", (fingerprint,)).fetchone()[0]
+    con.close()
+    return count
 
 def analyze_gemini(log_text, fallback):
     key = config("GEMINI_API_KEY")
@@ -179,6 +185,7 @@ with investigate:
                 result["fingerprint"] = incident_fingerprint(content)
                 incident_id = save_incident(filename, result)
                 st.session_state["incident_id"] = incident_id
+                st.session_state["recurrence_count"] = recurrence_count(result["fingerprint"])
                 st.session_state["incident_result"] = result
                 st.session_state["incident_status"] = status
             st.success(status)
@@ -189,6 +196,7 @@ with investigate:
         one.metric("Severity", result.get("severity", "Unknown"))
         two.metric("Error indicators", result.get("error_count", 0))
         three.metric("Category", result.get("category", "Unknown"))
+        st.metric("Matching log signatures", st.session_state.get("recurrence_count", 1), help="Count of investigations with the same normalized log fingerprint; this is a similarity signal, not proof of a shared cause.")
         st.subheader("Incident summary")
         st.write(result.get("summary", ""))
         st.subheader("Likely root cause")
@@ -244,16 +252,29 @@ with history:
     st.subheader("Past incidents and verified fixes")
     con = database()
     rows = con.execute(
-        "SELECT id,created_at,filename,severity,category,summary,root_cause,resolution,verified "
+        "SELECT id,created_at,filename,severity,category,summary,root_cause,resolution,verified,fingerprint "
         "FROM incidents ORDER BY id DESC"
     ).fetchall()
     con.close()
     if rows:
         frame = pd.DataFrame(rows, columns=[
             "ID", "Created", "File", "Severity", "Category", "Summary",
-            "Root cause", "Verified resolution", "Verified"
+            "Root cause", "Verified resolution", "Verified", "Fingerprint"
         ])
-        st.dataframe(frame, use_container_width=True, hide_index=True)
+        total, critical, verified = st.columns(3)
+        total.metric("Total investigations", len(frame))
+        critical.metric("Critical incidents", int((frame["Severity"] == "Critical").sum()))
+        verified.metric("Verified fixes", int((frame["Verified"] == 1).sum()))
+        st.subheader("Incident trends")
+        trend = frame.copy()
+        trend["Day"] = pd.to_datetime(trend["Created"], errors="coerce").dt.date
+        daily = trend.groupby("Day").size().sort_index()
+        if not daily.empty:
+            st.line_chart(daily)
+        recurring = frame.groupby("Fingerprint", dropna=True).size().sort_values(ascending=False)
+        repeated = recurring[recurring > 1]
+        st.caption(f"{len(repeated)} recurring fingerprint group(s) detected. Fingerprints group similar normalized log text; they do not establish identical root causes.")
+        st.dataframe(frame.drop(columns=["Fingerprint"]), use_container_width=True, hide_index=True)
         search = st.text_input("Search incident history")
         if search:
             for row in rows:
