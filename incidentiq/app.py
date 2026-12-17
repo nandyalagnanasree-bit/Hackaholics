@@ -184,6 +184,17 @@ with investigate:
         st.write(result.get("summary", ""))
         st.subheader("Likely root cause")
         st.write(result.get("root_cause", ""))
+        confidence = result.get("confidence")
+        if confidence is not None:
+            st.metric("Rule-based confidence estimate", f"{float(confidence) * 100:.0f}%", help="Heuristic signal-strength estimate, not a calibrated probability.")
+        signals = result.get("matched_signals", [])
+        if signals:
+            st.caption("Matched log signals: " + ", ".join(signals))
+        alternatives = result.get("alternative_hypotheses", [])
+        if alternatives:
+            with st.expander("Other possible failure areas"):
+                for hypothesis in alternatives:
+                    st.write(f"**{hypothesis['category']}** — signals: {', '.join(hypothesis['matched_signals'])}")
         st.subheader("Evidence from logs")
         for line in result.get("evidence", []):
             st.code(str(line))
