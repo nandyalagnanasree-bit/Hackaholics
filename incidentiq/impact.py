@@ -62,7 +62,7 @@ def estimate_blast_radius(category, log_text):
         }
 
     matched = [signal for signal in mapping["signals"] if signal in text]
-    if len(matched) >= 3:
+    if len(matched) >= 4:
         level = "Elevated"
     elif matched:
         level = "Moderate"
