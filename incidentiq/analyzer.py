@@ -1,5 +1,6 @@
 import hashlib
 import re
+from datetime import datetime
 
 
 def analyze_rules(log_text):
@@ -80,3 +81,46 @@ def incident_fingerprint(log_text):
         normalized.append(line.strip().lower())
     signature = "\\n".join(line for line in normalized if line)
     return hashlib.sha256(signature.encode("utf-8")).hexdigest()[:16]
+
+
+
+def build_timeline(log_text):
+    """Extract a readable, chronological event timeline from timestamped or plain logs."""
+    timestamp_pattern = re.compile(
+        r"(?P<stamp>\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)"
+    )
+    events = []
+    for index, line in enumerate(log_text.splitlines(), start=1):
+        clean = line.strip()
+        if not clean or clean.startswith("# INCIDENTIQ SIMULATION") or clean.startswith("# Generated at"):
+            continue
+        match = timestamp_pattern.search(clean)
+        stamp_text = match.group("stamp") if match else None
+        parsed = None
+        if stamp_text:
+            try:
+                parsed = datetime.fromisoformat(stamp_text.replace("Z", "+00:00"))
+            except ValueError:
+                parsed = None
+        upper = clean.upper()
+        if re.search(r"\\b(CRITICAL|FATAL|PANIC)\\b", upper):
+            level = "Critical"
+        elif re.search(r"\\b(ERROR|EXCEPTION|FAILED|FAILURE|TIMEOUT)\\b", upper):
+            level = "Error"
+        elif re.search(r"\\b(WARN|WARNING)\\b", upper):
+            level = "Warning"
+        else:
+            level = "Info"
+        message = clean
+        if match:
+            message = (clean[:match.start()] + clean[match.end():]).strip(" -|")
+        events.append({
+            "timestamp": parsed,
+            "time_label": stamp_text or f"Log order {index}",
+            "level": level,
+            "event": message or clean,
+            "line_number": index,
+        })
+    if any(event["timestamp"] is not None for event in events):
+        events.sort(key=lambda event: (event["timestamp"] is None, event["timestamp"] or datetime.max))
+    return events
