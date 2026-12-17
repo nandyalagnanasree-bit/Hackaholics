@@ -489,6 +489,16 @@ with history:
             for group in correlation["fingerprint_groups"]:
                 st.write(f'Fingerprint {group["fingerprint"]}: {group["count"]} investigations — IDs ' +
                          ", ".join(f'#{item}' for item in group["incident_ids"]))
+        if correlation.get("root_cause_groups"):
+            st.markdown("**Repeated root-cause hypotheses**")
+            for group in correlation["root_cause_groups"]:
+                with st.expander(str(group["count"]) + " investigations · " + group["root_cause"]):
+                    st.write("Incident IDs: " + ", ".join("#" + str(item) for item in group["incident_ids"]))
+                    st.write("Categories: " + ", ".join(group["categories"]))
+                    st.write("Severities: " + ", ".join(group["severities"]))
+                    st.caption("Matching descriptions are a review lead, not proof of a shared cause.")
+        else:
+            st.info("No repeated root-cause descriptions yet. Investigate more incidents to build this signal.")
         search = st.text_input("Search incident history")
         if search:
             for row in rows:
