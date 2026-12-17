@@ -9,6 +9,7 @@ def analyze_rules(log_text):
     evidence = [line.strip() for line in log_text.splitlines() if pattern.search(line)]
     text = log_text.lower()
     categories = [
+        (["brute force", "brute-force", "credential stuffing", "suspicious login", "suspicious authentication", "unauthorized access", "account compromise", "compromised account", "session hijack", "multiple failed login", "authentication rate limit"], "Cybersecurity", "The logs show suspicious authentication or access activity that may indicate an attempted account compromise.", "Preserve relevant authentication logs, review affected accounts and active sessions, enforce rate limits and MFA, and follow your organization's incident-response process. Do not assume compromise without validating account activity."),
         (["database", "sql", "connection refused", "connection pool"], "Database / storage", "The application may be unable to connect to its database.", "Check database health, credentials, network access, connection limits, and pool settings."),
         (["out of memory", "memoryerror", "oom", "heap"], "Memory exhaustion", "The process may have exceeded its available memory.", "Inspect memory usage, leaks, container limits, and large in-memory operations."),
         (["permission denied", "access denied", "unauthorized", "forbidden"], "Permissions / authentication", "The service may lack required permissions or valid credentials.", "Verify service identity, file permissions, roles, tokens, and secret configuration."),
