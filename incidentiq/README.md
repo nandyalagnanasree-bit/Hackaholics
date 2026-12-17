@@ -57,3 +57,13 @@ Generated logs are explicitly labelled as simulated. They do not connect to, att
 
 The core demo is local-first and does not require an Azure subscription. Azure Monitor can be added later as an optional read-only log source. File upload, pasted logs, Gemini (optional), local SQLite, and Hindsight (optional) work independently.
 
+
+
+## Azure Monitor (optional, read-only)
+1. Install the packages with `py -m pip install -r requirements.txt`.
+2. Sign in locally with Azure CLI: `az login`.
+3. Grant the signed-in identity **Log Analytics Reader** access to the target workspace.
+4. Copy the workspace GUID into the Azure Monitor expander in the Investigate tab, or set `AZURE_LOG_ANALYTICS_WORKSPACE_ID` in Streamlit secrets.
+5. Run a read-only KQL query and click **Fetch Azure logs**. Review the fetched output, then click **Analyze incident**.
+
+The connector queries the last hour and limits displayed output to 500 rows. It does not change Azure resources. Azure access requires a valid subscription/workspace and permissions; the simulator remains available without Azure.
