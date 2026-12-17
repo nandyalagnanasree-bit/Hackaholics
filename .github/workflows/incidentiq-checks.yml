@@ -1,0 +1,24 @@
+name: IncidentIQ quality checks
+
+on:
+  push:
+    paths:
+      - "incidentiq/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "incidentiq/**"
+      - ".github/workflows/**"
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python files
+        run: python -m compileall -q incidentiq
