@@ -252,7 +252,7 @@ with investigate:
         st.caption(impact["reason"])
         if impact["matched_signals"]:
             st.caption("Impact clues: " + ", ".join(impact["matched_signals"]))
-        st.info(impact["notice"])
+        st.caption(impact["notice"])
 
         st.subheader("🧩 Dependency failure mapping")
         dependency_trace = trace_dependency_chain(result.get("category"))
