@@ -201,7 +201,14 @@ with investigate:
         st.write(result.get("root_cause", ""))
         confidence = result.get("confidence")
         if confidence is not None:
-            st.metric("Rule-based confidence estimate", f"{float(confidence) * 100:.0f}%", help="Heuristic signal-strength estimate, not a calibrated probability.")
+            try:
+                confidence_value = float(confidence)
+                confidence_display = f"{confidence_value * 100:.0f}%" if 0 <= confidence_value <= 1 else f"{confidence_value:.0f}"
+                confidence_help = "Numeric confidence estimate. Treat as an indicator, not a calibrated probability."
+            except (TypeError, ValueError):
+                confidence_display = str(confidence)
+                confidence_help = "Qualitative confidence label returned by the AI model; it is not a calibrated probability."
+            st.metric("Analysis confidence", confidence_display, help=confidence_help)
         signals = result.get("matched_signals", [])
         if signals:
             st.caption("Matched log signals: " + ", ".join(signals))
