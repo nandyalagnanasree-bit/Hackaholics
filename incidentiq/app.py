@@ -51,6 +51,7 @@ def database():
 
 from analyzer import analyze_rules, build_timeline, incident_fingerprint
 from correlation import correlate_incidents
+from impact import estimate_blast_radius
 
 
 def recurrence_count(fingerprint):
@@ -187,6 +188,7 @@ with investigate:
                 st.session_state["incident_id"] = incident_id
                 st.session_state["recurrence_count"] = recurrence_count(result["fingerprint"])
                 st.session_state["incident_result"] = result
+                st.session_state["incident_log_text"] = content
                 st.session_state["incident_status"] = status
             st.success(status)
 
@@ -231,6 +233,25 @@ with investigate:
             st.caption("Events are ordered by parsed timestamps when available; otherwise original log order is preserved.")
         else:
             st.info("No readable log events were found for the timeline.")
+
+        st.subheader("🌐 Estimated service impact & blast radius")
+        impact = estimate_blast_radius(
+            result.get("category"),
+            st.session_state.get("incident_log_text", "")
+        )
+        impact_col1, impact_col2 = st.columns(2)
+        impact_col1.metric("Potential impact level", impact["level"])
+        impact_col2.metric("Matched impact signals", len(impact["matched_signals"]))
+        st.markdown("**Primary affected component(s)**")
+        for service in impact["primary_services"]:
+            st.write("• " + service)
+        st.markdown("**Potentially affected dependent services**")
+        for service in impact["potential_services"]:
+            st.write("• " + service)
+        st.caption(impact["reason"])
+        if impact["matched_signals"]:
+            st.caption("Impact clues: " + ", ".join(impact["matched_signals"]))
+        st.info(impact["notice"])
 
         st.subheader("Evidence from logs")
         for line in result.get("evidence", []):
