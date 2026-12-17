@@ -5,6 +5,14 @@ The graph is a demo topology, not discovered production infrastructure.
 from category_utils import normalize_category
 
 DEPENDENCY_MAP = {
+    "Cybersecurity": {
+        "root": "Identity and access management",
+        "chains": [
+            ["Identity and access management", "Authentication service", "User session"],
+            ["Identity and access management", "API access layer", "Protected application resources"],
+            ["Identity and access management", "Account security controls", "Affected user account"],
+        ],
+    },
     "Database / storage": {
         "root": "Database",
         "chains": [
