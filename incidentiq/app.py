@@ -225,6 +225,7 @@ with investigate:
                 st.session_state["incident_result"] = result
                 st.session_state["incident_log_text"] = content
                 st.session_state["incident_status"] = status
+                st.session_state["incident_filename"] = filename
             st.success(status)
 
     if "incident_result" in st.session_state:
@@ -378,7 +379,7 @@ with investigate:
         report = {"incident_id": st.session_state.get("incident_id"), "generated_at": datetime.now().isoformat(timespec="seconds"), "analysis": result, "analysis_status": st.session_state.get("incident_status"), "notice": "AI root causes are hypotheses. Validate evidence and recommendations before taking action."}
         st.download_button("⬇️ Download incident report (JSON)", data=json.dumps(report, indent=2), file_name=f"incidentiq-report-{st.session_state.get('incident_id', 'latest')}.json", mime="application/json")
         postmortem = build_postmortem(
-            st.session_state.get("incident_id"), filename, result, timeline_events,
+            st.session_state.get("incident_id"), st.session_state.get("incident_filename", "Uploaded logs"), result, timeline_events,
             impact, root_analysis, st.session_state.get("incident_status", "Rule-based analysis")
         )
         with st.expander("📄 Preview incident postmortem", expanded=False):
