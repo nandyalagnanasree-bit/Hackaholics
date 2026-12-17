@@ -87,8 +87,10 @@ def incident_fingerprint(log_text):
 def build_timeline(log_text):
     """Extract a readable, chronological event timeline from timestamped or plain logs."""
     timestamp_pattern = re.compile(
-        r"(?P<stamp>\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)"
+        r"(?P<stamp>\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)"
     )
+    # Accept both real line breaks and escaped newline sequences from pasted/exported logs.
+    log_text = str(log_text or "").replace("\\n", "\n")
     events = []
     for index, line in enumerate(log_text.splitlines(), start=1):
         clean = line.strip()
@@ -103,11 +105,11 @@ def build_timeline(log_text):
             except ValueError:
                 parsed = None
         upper = clean.upper()
-        if re.search(r"\\b(CRITICAL|FATAL|PANIC)\\b", upper):
+        if re.search(r"\b(CRITICAL|FATAL|PANIC)\b", upper):
             level = "Critical"
-        elif re.search(r"\\b(ERROR|EXCEPTION|FAILED|FAILURE|TIMEOUT)\\b", upper):
+        elif re.search(r"\b(ERROR|EXCEPTION|FAILED|FAILURE|TIMEOUT)\b", upper):
             level = "Error"
-        elif re.search(r"\\b(WARN|WARNING)\\b", upper):
+        elif re.search(r"\b(WARN|WARNING)\b", upper):
             level = "Warning"
         else:
             level = "Info"
