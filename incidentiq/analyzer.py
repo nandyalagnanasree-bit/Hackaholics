@@ -3,9 +3,10 @@ import re
 
 
 def analyze_rules(log_text):
-    pattern = re.compile(r"\b(error|exception|failed|failure|critical|fatal|traceback|panic|timeout)\b", re.I)
+    """Rank incident categories using observable log signals, not a first-match shortcut."""
+    pattern = re.compile(r"\\b(error|exception|failed|failure|critical|fatal|traceback|panic|timeout)\\b", re.I)
     evidence = [line.strip() for line in log_text.splitlines() if pattern.search(line)]
-    text = "\n".join(evidence).lower()
+    text = log_text.lower()
     categories = [
         (["database", "sql", "connection refused", "connection pool"], "Database / storage", "The application may be unable to connect to its database.", "Check database health, credentials, network access, connection limits, and pool settings."),
         (["out of memory", "memoryerror", "oom", "heap"], "Memory exhaustion", "The process may have exceeded its available memory.", "Inspect memory usage, leaks, container limits, and large in-memory operations."),
@@ -14,29 +15,68 @@ def analyze_rules(log_text):
         (["modulenotfounderror", "no module named", "importerror"], "Missing dependency", "A required package may be missing from the runtime.", "Install pinned dependencies and verify the active Python environment."),
         (["syntaxerror", "typeerror", "keyerror", "indexerror", "nullpointer"], "Application code", "The logs contain a likely application-level exception.", "Inspect the stack trace and validate inputs, types, keys, and null handling.")
     ]
+
+    ranked = []
     for words, category, cause, fix in categories:
-        if any(word in text for word in words):
-            severity = "Critical" if any(word in text for word in ["critical", "fatal", "panic", "crash"]) else "High"
-            return {"severity": severity, "category": category, "root_cause": cause,
-                    "recommendations": [fix], "evidence": evidence[:12],
-                    "error_count": len(evidence),
-                    "summary": f"Detected {len(evidence)} error-indicator lines. Likely area: {category}."}
-    severity = "Critical" if any(word in text for word in ["critical", "fatal", "panic", "crash"]) else ("High" if evidence else "Low")
-    return {"severity": severity, "category": "Unclassified incident" if evidence else "No clear incident",
-            "root_cause": "Available evidence is insufficient to identify a specific failure mechanism.",
-            "recommendations": ["Inspect the complete stack trace and surrounding events.",
-                "Compare timestamps with recent deployments and dependency health.",
-                "Review CPU, memory, network, and service metrics around the incident."],
-            "evidence": evidence[:12], "error_count": len(evidence),
-            "summary": f"Found {len(evidence)} potential error lines. More context is needed."}
+        matched = [word for word in words if word in text]
+        if matched:
+            ranked.append({
+                "score": len(matched),
+                "category": category,
+                "root_cause": cause,
+                "recommendation": fix,
+                "matched_signals": matched
+            })
+    ranked.sort(key=lambda item: item["score"], reverse=True)
+
+    severe = any(word in text for word in ["critical", "fatal", "panic", "crash"])
+    severity = "Critical" if severe else ("High" if evidence else "Low")
+    if ranked:
+        primary = ranked[0]
+        confidence = min(0.95, 0.55 + 0.10 * (primary["score"] - 1))
+        if len(ranked) > 1 and ranked[1]["score"] == primary["score"]:
+            confidence = max(0.40, confidence - 0.15)
+        alternatives = [
+            {"category": item["category"], "matched_signals": item["matched_signals"]}
+            for item in ranked[1:3]
+        ]
+        return {
+            "severity": severity,
+            "category": primary["category"],
+            "root_cause": primary["root_cause"],
+            "recommendations": [primary["recommendation"]],
+            "evidence": evidence[:12],
+            "error_count": len(evidence),
+            "summary": f"Detected {len(evidence)} error-indicator lines. Strongest signal: {primary['category']}.",
+            "confidence": round(confidence, 2),
+            "matched_signals": primary["matched_signals"],
+            "alternative_hypotheses": alternatives
+        }
+
+    return {
+        "severity": severity,
+        "category": "Unclassified incident" if evidence else "No clear incident",
+        "root_cause": "Available evidence is insufficient to identify a specific failure mechanism.",
+        "recommendations": [
+            "Inspect the complete stack trace and surrounding events.",
+            "Compare timestamps with recent deployments and dependency health.",
+            "Review CPU, memory, network, and service metrics around the incident."
+        ],
+        "evidence": evidence[:12],
+        "error_count": len(evidence),
+        "summary": f"Found {len(evidence)} potential error lines. More context is needed.",
+        "confidence": 0.20 if evidence else 0.0,
+        "matched_signals": [],
+        "alternative_hypotheses": []
+    }
 
 
 def incident_fingerprint(log_text):
     """Stable SHA-256 fingerprint to group recurring log signatures."""
     normalized = []
     for line in log_text.splitlines():
-        line = re.sub(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", "<TIMESTAMP>", line)
-        line = re.sub(r"\b\d+\b", "<N>", line)
+        line = re.sub(r"\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}", "<TIMESTAMP>", line)
+        line = re.sub(r"\\b\\d+\\b", "<N>", line)
         normalized.append(line.strip().lower())
-    signature = "\n".join(line for line in normalized if line)
+    signature = "\\n".join(line for line in normalized if line)
     return hashlib.sha256(signature.encode("utf-8")).hexdigest()[:16]
