@@ -1,0 +1,5 @@
+2026-12-16 10:00:01 INFO Server started
+2026-12-16 10:01:12 ERROR Database connection failed
+2026-12-16 10:01:13 ERROR Connection timeout
+2026-12-16 10:01:15 CRITICAL Application crashed
+2026-12-16 10:01:16 INFO Restart initiated
