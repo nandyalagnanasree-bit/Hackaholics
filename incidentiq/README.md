@@ -42,3 +42,18 @@ Use `sample.log` to demonstrate database connection failure, timeout, and a crit
 - Fingerprints group similar normalized log text; they do not establish causation.
 - The app does not execute remediation commands. A human must validate and approve operational changes.
 - Do not upload passwords, API keys, personal data, or sensitive production logs.
+
+## Optional Azure Monitor integration
+
+IncidentIQ can run a read-only KQL query against an Azure Log Analytics workspace and send the returned rows through the same investigation workflow.
+
+1. Create or select an Azure Log Analytics workspace and copy its **Workspace ID** from the workspace Properties page.
+2. Grant the signed-in Azure identity the **Log Analytics Reader** role on the workspace.
+3. Install dependencies with `py -m pip install -r requirements.txt`.
+4. Sign in locally with the Azure CLI: `az login`.
+5. Run IncidentIQ and open **Azure Monitor — fetch cloud application logs**. Enter the workspace ID, review the read-only KQL query, and fetch logs.
+6. Click **Analyze incident** to investigate the fetched rows.
+
+The connector uses Azure Identity's `DefaultAzureCredential` chain and the Azure Monitor Query SDK. It does not store Azure credentials. In hosted environments, configure a managed identity and grant it Log Analytics Reader access. Azure access is optional; file upload and pasted logs continue to work without Azure.
+
+Official references: [Azure Monitor Query for Python](https://learn.microsoft.com/en-us/python/api/overview/azure/monitor-query-readme) · [LogsQueryClient API](https://learn.microsoft.com/en-us/python/api/azure-monitor-query/azure.monitor.query.logsqueryclient)
