@@ -7,6 +7,12 @@ services. It is a demo aid, not live infrastructure discovery.
 from category_utils import normalize_category
 
 SERVICE_MAP = {
+    "Cybersecurity": {
+        "primary": ["Identity and access management"],
+        "potential": ["Authentication service", "User sessions", "API access layer", "Affected user accounts"],
+        "signals": ["brute force", "credential stuffing", "suspicious login", "unauthorized access", "account compromise", "session", "authentication", "access denied"],
+        "reason": "Suspicious authentication or session activity may affect account access. Confirm affected identities and sessions using authoritative security telemetry.",
+    },
     "Database / storage": {
         "primary": ["Database"],
         "potential": ["API service", "Checkout service", "Reporting service", "Background workers"],
