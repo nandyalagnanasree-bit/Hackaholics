@@ -155,6 +155,7 @@ with investigate:
         if st.button("Generate simulated incident", use_container_width=True):
             st.session_state["demo_log_text"] = build_scenario(scenario_name)
             st.session_state["demo_scenario_name"] = scenario_name
+            st.session_state["incident_log_input"] = st.session_state["demo_log_text"]
             st.success(f"Generated: {scenario_name}. Review the logs below, then click Analyze incident.")
         if st.session_state.get("demo_log_text"):
             st.code(st.session_state["demo_log_text"], language="text")
