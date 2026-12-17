@@ -1,6 +1,6 @@
 import unittest
 
-from analyzer import analyze_rules, incident_fingerprint
+from analyzer import analyze_rules, build_timeline, incident_fingerprint
 
 
 class IncidentAnalysisTests(unittest.TestCase):
@@ -50,6 +50,26 @@ class IncidentAnalysisTests(unittest.TestCase):
         one = analyze_rules("ERROR database unavailable")
         several = analyze_rules("ERROR database SQL connection pool unavailable")
         self.assertGreater(several["confidence"], one["confidence"])
+
+
+    def test_timeline_orders_timestamped_events(self):
+        logs = (
+            "2026-12-17 10:02:00 ERROR database timeout\\n"
+            "2026-12-17 10:01:00 INFO request started"
+        )
+        events = build_timeline(logs)
+        self.assertEqual(len(events), 2)
+        self.assertEqual(events[0]["level"], "Info")
+        self.assertEqual(events[1]["level"], "Error")
+
+    def test_timeline_preserves_order_without_timestamps(self):
+        events = build_timeline("INFO started\\nERROR failed")
+        self.assertEqual(events[0]["time_label"], "Log order 1")
+        self.assertEqual(events[1]["level"], "Error")
+
+    def test_timeline_skips_simulation_headers(self):
+        events = build_timeline("# INCIDENTIQ SIMULATION ONLY\\n# Generated at now\\nERROR failed")
+        self.assertEqual(len(events), 1)
 
     def test_multiple_failure_areas_are_reported(self):
         result = analyze_rules("ERROR database connection timeout")
