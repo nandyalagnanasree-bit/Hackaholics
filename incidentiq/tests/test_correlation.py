@@ -30,6 +30,21 @@ class IncidentCorrelationTests(unittest.TestCase):
         self.assertEqual(result["category_groups"], [])
         self.assertEqual(result["fingerprint_groups"], [])
 
+    def test_groups_matching_root_cause_descriptions(self):
+        records = [
+            {"id": 10, "category": "Database / storage", "severity": "High", "root_cause": "Database connection pool exhausted"},
+            {"id": 11, "category": "Database / storage", "severity": "Critical", "root_cause": "  database   connection pool EXHAUSTED "},
+            {"id": 12, "category": "Network / timeout", "root_cause": "DNS resolution failed"},
+        ]
+        result = correlate_incidents(records)
+        self.assertEqual(len(result["root_cause_groups"]), 1)
+        self.assertEqual(result["root_cause_groups"][0]["incident_ids"], [10, 11])
+        self.assertEqual(result["root_cause_groups"][0]["severities"], ["Critical", "High"])
+
+    def test_ignores_generic_missing_root_cause(self):
+        records = [{"id": 1, "root_cause": "No direct root-cause signal identified"}, {"id": 2, "root_cause": "No direct root-cause signal identified"}]
+        self.assertEqual(correlate_incidents(records)["root_cause_groups"], [])
+
     def test_empty_history_is_safe(self):
         result = correlate_incidents([])
         self.assertEqual(result["incidents_analyzed"], 0)
