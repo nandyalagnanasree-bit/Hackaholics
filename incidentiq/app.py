@@ -91,6 +91,8 @@ def analyze_gemini(log_text, fallback):
 def hindsight_client():
     if Hindsight is None:
         return None
+    if str(config("HINDSIGHT_ENABLED", "true")).lower() in {"false", "0", "no", "off"}:
+        return None
     base_url = config("HINDSIGHT_BASE_URL", "http://localhost:8888")
     api_key = config("HINDSIGHT_API_KEY")
     try:
@@ -101,7 +103,7 @@ def hindsight_client():
 def memory_recall(query):
     client = hindsight_client()
     if not client:
-        return None, "Hindsight is not reachable. Start its Docker container to enable long-term memory."
+        return None, "Hindsight memory is disabled or unavailable in this hosted deployment. Core incident analysis remains available."
     try:
         bank = config("HINDSIGHT_BANK_ID", "incidentiq-memory")
         response = client.recall(bank_id=bank, query=query)
@@ -121,7 +123,7 @@ def memory_recall(query):
 def memory_retain(content):
     client = hindsight_client()
     if not client:
-        return False, "Hindsight is not reachable; this resolution remains saved in local SQLite."
+        return False, "Hindsight memory is disabled or unavailable; this resolution remains saved in SQLite."
     try:
         client.retain(bank_id=config("HINDSIGHT_BANK_ID", "incidentiq-memory"), content=content)
         return True, "Verified resolution retained in Hindsight."
