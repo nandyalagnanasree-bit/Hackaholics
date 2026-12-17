@@ -4,6 +4,8 @@ This maps explicit log clues and incident categories to possible downstream
 services. It is a demo aid, not live infrastructure discovery.
 """
 
+from category_utils import normalize_category
+
 SERVICE_MAP = {
     "Database / storage": {
         "primary": ["Database"],
@@ -46,7 +48,7 @@ SERVICE_MAP = {
 
 def estimate_blast_radius(category, log_text):
     """Return a transparent possible-impact estimate from category and log clues."""
-    category = str(category or "Unclassified incident")
+    category = normalize_category(category)
     text = str(log_text or "").lower()
     mapping = SERVICE_MAP.get(category)
     if not mapping:
