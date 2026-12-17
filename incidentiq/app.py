@@ -57,7 +57,7 @@ from ai_guardrails import sanitize_ai_result
 from root_cause_engine import analyze_root_cause
 from incident_priority import score_priority
 from azure_logs import fetch_workspace_logs
-from postmortem import build_postmortem
+from postmortem import build_postmortem, build_postmortem_pdf
 
 
 def recurrence_count(fingerprint):
@@ -388,6 +388,12 @@ with investigate:
                 data=postmortem,
                 file_name="incidentiq-postmortem-" + str(st.session_state.get("incident_id", "latest")) + ".md",
                 mime="text/markdown"
+            )
+            st.download_button(
+                "⬇️ Download postmortem (PDF)",
+                data=build_postmortem_pdf(postmortem),
+                file_name="incidentiq-postmortem-" + str(st.session_state.get("incident_id", "latest")) + ".pdf",
+                mime="application/pdf"
             )
 
         with st.expander("🛡️ Human-approved remediation plan"):
