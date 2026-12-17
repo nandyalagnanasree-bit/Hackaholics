@@ -2,6 +2,7 @@
 import re
 
 ALIASES = {
+    "Cybersecurity": ("cybersecurity", "brute force", "brute-force", "credential stuffing", "suspicious login", "suspicious authentication", "unauthorized access", "account compromise", "compromised account", "session hijack", "security incident"),
     "Database / storage": ("database", "db", "sql", "postgres", "postgresql", "mysql", "storage", "connection pool"),
     "Memory exhaustion": ("memory", "oom", "out of memory", "heap", "memory leak"),
     "Permissions / authentication": ("permission", "authentication", "auth", "unauthorized", "forbidden", "access denied", "credential", "token"),
