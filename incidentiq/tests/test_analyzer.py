@@ -1,0 +1,48 @@
+import unittest
+
+from analyzer import analyze_rules, incident_fingerprint
+
+
+class IncidentAnalysisTests(unittest.TestCase):
+    def test_database_failure_is_detected(self):
+        result = analyze_rules("ERROR Database connection failed")
+        self.assertEqual(result["category"], "Database / storage")
+        self.assertEqual(result["severity"], "High")
+        self.assertIn("ERROR Database connection failed", result["evidence"])
+
+    def test_memory_exhaustion_is_detected(self):
+        result = analyze_rules("CRITICAL: out of memory while processing request")
+        self.assertEqual(result["category"], "Memory exhaustion")
+        self.assertEqual(result["severity"], "Critical")
+
+    def test_permission_failure_is_detected(self):
+        result = analyze_rules("ERROR: permission denied reading config")
+        self.assertEqual(result["category"], "Permissions / authentication")
+
+    def test_network_timeout_is_detected(self):
+        result = analyze_rules("ERROR: upstream request timeout")
+        self.assertEqual(result["category"], "Network / timeout")
+
+    def test_unknown_error_uses_safe_fallback(self):
+        result = analyze_rules("ERROR: unusual subsystem event")
+        self.assertEqual(result["category"], "Unclassified incident")
+        self.assertTrue(result["recommendations"])
+
+    def test_no_error_is_low_severity(self):
+        result = analyze_rules("INFO: service started successfully")
+        self.assertEqual(result["severity"], "Low")
+        self.assertEqual(result["error_count"], 0)
+
+    def test_fingerprint_normalizes_timestamps_and_numbers(self):
+        first = "2026-12-16 10:00:01 ERROR request 123 failed"
+        second = "2026-12-17 11:45:22 ERROR request 987 failed"
+        self.assertEqual(incident_fingerprint(first), incident_fingerprint(second))
+
+    def test_fingerprint_changes_for_different_error_text(self):
+        first = incident_fingerprint("ERROR database unavailable")
+        second = incident_fingerprint("ERROR permission denied")
+        self.assertNotEqual(first, second)
+
+
+if __name__ == "__main__":
+    unittest.main()
