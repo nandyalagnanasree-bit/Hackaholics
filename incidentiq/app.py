@@ -52,6 +52,7 @@ def database():
 from analyzer import analyze_rules, build_timeline, incident_fingerprint
 from correlation import correlate_incidents
 from impact import estimate_blast_radius
+from dependency_map import trace_dependency_chain
 
 
 def recurrence_count(fingerprint):
@@ -252,6 +253,19 @@ with investigate:
         if impact["matched_signals"]:
             st.caption("Impact clues: " + ", ".join(impact["matched_signals"]))
         st.info(impact["notice"])
+
+        st.subheader("🧩 Dependency failure mapping")
+        dependency_trace = trace_dependency_chain(result.get("category"))
+        st.caption("Illustrative dependency paths for the detected incident category.")
+        st.write("**Likely starting component:** " + dependency_trace["root"])
+        if dependency_trace["chains"]:
+            for chain_index, chain in enumerate(dependency_trace["chains"], start=1):
+                st.markdown(f"**Path {chain_index}:** " + " → ".join(chain))
+            st.markdown("**Potential downstream components**")
+            st.write(" · ".join(dependency_trace["downstream"]))
+        else:
+            st.info("No dependency template is available for this category.")
+        st.caption(dependency_trace["notice"])
 
         st.subheader("Evidence from logs")
         for line in result.get("evidence", []):
