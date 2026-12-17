@@ -43,17 +43,17 @@ Use `sample.log` to demonstrate database connection failure, timeout, and a crit
 - The app does not execute remediation commands. A human must validate and approve operational changes.
 - Do not upload passwords, API keys, personal data, or sensitive production logs.
 
-## Optional Azure Monitor integration
+## Live incident simulator
 
-IncidentIQ can run a read-only KQL query against an Azure Log Analytics workspace and send the returned rows through the same investigation workflow.
+Use the **Live incident simulator** expander to generate safe, synthetic incidents for a repeatable demo:
+- Database connection-pool exhaustion
+- Memory pressure / out-of-memory crash
+- Authentication and permission failure
+- Upstream network timeout
 
-1. Create or select an Azure Log Analytics workspace and copy its **Workspace ID** from the workspace Properties page.
-2. Grant the signed-in Azure identity the **Log Analytics Reader** role on the workspace.
-3. Install dependencies with `py -m pip install -r requirements.txt`.
-4. Sign in locally with the Azure CLI: `az login`.
-5. Run IncidentIQ and open **Azure Monitor — fetch cloud application logs**. Enter the workspace ID, review the read-only KQL query, and fetch logs.
-6. Click **Analyze incident** to investigate the fetched rows.
+Generated logs are explicitly labelled as simulated. They do not connect to, attack, or modify a real service. Generate a scenario, review its logs, and click **Analyze incident** to run the same investigation, fingerprinting, reporting, and memory workflow used for uploaded logs.
 
-The connector uses Azure Identity's `DefaultAzureCredential` chain and the Azure Monitor Query SDK. It does not store Azure credentials. In hosted environments, configure a managed identity and grant it Log Analytics Reader access. Azure access is optional; file upload and pasted logs continue to work without Azure.
+## Integrations
 
-Official references: [Azure Monitor Query for Python](https://learn.microsoft.com/en-us/python/api/overview/azure/monitor-query-readme) · [LogsQueryClient API](https://learn.microsoft.com/en-us/python/api/azure-monitor-query/azure.monitor.query.logsqueryclient)
+The core demo is local-first and does not require an Azure subscription. Azure Monitor can be added later as an optional read-only log source. File upload, pasted logs, Gemini (optional), local SQLite, and Hindsight (optional) work independently.
+
