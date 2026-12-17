@@ -3,6 +3,10 @@ import re
 from category_utils import normalize_category
 
 CAUSE_RULES = {
+    "Cybersecurity": [
+        (("brute force", "brute-force", "credential stuffing", "multiple failed login", "authentication rate limit"), "Possible brute-force or credential-stuffing activity", "The logs contain repeated authentication failures or rate-limit signals; validate source and account patterns."),
+        (("suspicious session", "unexpected session", "session hijack", "unauthorized access", "account compromise", "compromised account"), "Suspicious account or session activity", "The logs contain an account/session anomaly; verify session ownership, access history, and identity-provider records."),
+    ],
     "Database / storage": [
         (("database unavailable", "database down", "connection refused", "could not connect", "connection pool exhausted"), "Database connectivity or availability failure", "The log contains a direct database connectivity or availability signal."),
         (("disk full", "storage full", "no space left"), "Storage capacity exhaustion", "The log contains a direct storage-capacity signal."),
