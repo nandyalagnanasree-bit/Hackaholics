@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -33,8 +34,11 @@ def database():
     con.execute("""CREATE TABLE IF NOT EXISTS incidents (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         created_at TEXT, filename TEXT, severity TEXT, category TEXT,
-        summary TEXT, root_cause TEXT, resolution TEXT, verified INTEGER DEFAULT 0
+        summary TEXT, root_cause TEXT, resolution TEXT, verified INTEGER DEFAULT 0, fingerprint TEXT
     )""")
+    columns = {row[1] for row in con.execute("PRAGMA table_info(incidents)").fetchall()}
+    if "fingerprint" not in columns:
+        con.execute("ALTER TABLE incidents ADD COLUMN fingerprint TEXT")
     con.commit()
     return con
 
@@ -65,6 +69,16 @@ def analyze_rules(log_text):
                 "Review CPU, memory, network, and service metrics around the incident."],
             "evidence": evidence[:12], "error_count": len(evidence),
             "summary": f"Found {len(evidence)} potential error lines. More context is needed."}
+
+def incident_fingerprint(log_text):
+    """Stable SHA-256 fingerprint to group recurring log signatures."""
+    normalized = []
+    for line in log_text.splitlines():
+        line = re.sub(r"\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}", "<TIMESTAMP>", line)
+        line = re.sub(r"\\b\\d+\\b", "<N>", line)
+        normalized.append(line.strip().lower())
+    signature = "\\n".join(line for line in normalized if line)
+    return hashlib.sha256(signature.encode("utf-8")).hexdigest()[:16]
 
 def analyze_gemini(log_text, fallback):
     key = config("GEMINI_API_KEY")
@@ -130,13 +144,15 @@ def memory_retain(content):
 
 def save_incident(filename, result):
     con = database()
-    con.execute(
-        "INSERT INTO incidents(created_at,filename,severity,category,summary,root_cause) VALUES(?,?,?,?,?,?)",
+    cursor = con.execute(
+        "INSERT INTO incidents(created_at,filename,severity,category,summary,root_cause,fingerprint) VALUES(?,?,?,?,?,?,?)",
         (datetime.now().isoformat(timespec="seconds"), filename, result.get("severity"),
-         result.get("category"), result.get("summary"), result.get("root_cause"))
+         result.get("category"), result.get("summary"), result.get("root_cause"), result.get("fingerprint"))
     )
+    incident_id = cursor.lastrowid
     con.commit()
     con.close()
+    return incident_id
 
 st.title("🛡️ IncidentIQ")
 st.caption("AI-powered incident investigation · Evidence-based root cause analysis · Reusable incident knowledge")
@@ -160,7 +176,9 @@ with investigate:
             with st.spinner("Investigating logs..."):
                 fallback = analyze_rules(content)
                 result, status = analyze_gemini(content, fallback)
-                save_incident(filename, result)
+                result["fingerprint"] = incident_fingerprint(content)
+                incident_id = save_incident(filename, result)
+                st.session_state["incident_id"] = incident_id
                 st.session_state["incident_result"] = result
                 st.session_state["incident_status"] = status
             st.success(status)
@@ -181,6 +199,9 @@ with investigate:
         st.subheader("Recommended actions")
         for item in result.get("recommendations", []):
             st.markdown("- " + str(item))
+        st.caption(f"Incident ID: #{st.session_state.get('incident_id', '—')} · Fingerprint: {result.get('fingerprint', 'unavailable')}")
+        report = {"incident_id": st.session_state.get("incident_id"), "generated_at": datetime.now().isoformat(timespec="seconds"), "analysis": result, "analysis_status": st.session_state.get("incident_status"), "notice": "AI root causes are hypotheses. Validate evidence and recommendations before taking action."}
+        st.download_button("⬇️ Download incident report (JSON)", data=json.dumps(report, indent=2), file_name=f"incidentiq-report-{st.session_state.get('incident_id', 'latest')}.json", mime="application/json")
 
         with st.expander("🧠 Search Hindsight for similar past incidents"):
             if st.button("Recall related memories"):
@@ -203,14 +224,15 @@ with investigate:
                 else:
                     con = database()
                     con.execute(
-                        "UPDATE incidents SET resolution=?, verified=1 WHERE id=(SELECT MAX(id) FROM incidents)",
-                        (resolution.strip(),)
+                        "UPDATE incidents SET resolution=?, verified=1 WHERE id=?",
+                        (resolution.strip(), st.session_state.get("incident_id"))
                     )
                     con.commit()
                     con.close()
                     ok, memory_message = memory_retain(
                         f"Verified IncidentIQ incident. Category: {result.get('category')}. "
                         f"Root cause hypothesis: {result.get('root_cause')}. "
+                        f"Fingerprint: {result.get('fingerprint')}. "
                         f"Confirmed resolution: {resolution.strip()}"
                     )
                     if ok:
@@ -246,5 +268,7 @@ with history:
 with about:
     st.write("IncidentIQ combines log parsing, Gemini-assisted reasoning, and persistent SQLite incident history.")
     st.info("AI-generated root causes are hypotheses, not confirmed facts. Validate recommendations before applying them.")
-    st.write("Hindsight long-term memory integration is an optional next configuration step.")
+    st.write("Hindsight provides long-term incident recall; SQLite maintains the local incident record.")
+    st.write("Each investigation receives a stable fingerprint to help group recurring log signatures.")
+    st.write("Investigation reports can be exported as JSON for review and audit trails.")
     st.write("Never commit API keys, passwords, tokens, or sensitive production logs.")
