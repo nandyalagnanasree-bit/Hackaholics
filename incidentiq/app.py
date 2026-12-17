@@ -55,6 +55,7 @@ from impact import estimate_blast_radius
 from dependency_map import trace_dependency_chain
 from ai_guardrails import sanitize_ai_result
 from root_cause_engine import analyze_root_cause
+from incident_priority import score_priority
 
 
 def recurrence_count(fingerprint):
@@ -202,6 +203,18 @@ with investigate:
         two.metric("Error indicators", result.get("error_count", 0))
         three.metric("Category", result.get("category", "Unknown"))
         st.metric("Matching log signatures", st.session_state.get("recurrence_count", 1), help="Count of investigations with the same normalized log fingerprint; this is a similarity signal, not proof of a shared cause.")
+        priority = score_priority(
+            result.get("severity"),
+            st.session_state.get("impact_level", "Unknown"),
+            st.session_state.get("recurrence_count", 1),
+            0
+        )
+        st.subheader("🚦 Incident priority & response target")
+        priority_a, priority_b, priority_c = st.columns(3)
+        priority_a.metric("Suggested priority", priority["priority"])
+        priority_b.metric("Priority score", str(priority["score"]) + " / 100")
+        priority_c.metric("Demo response target", str(priority["sla_target_minutes"]) + " min")
+        st.caption(priority["notice"])
         st.subheader("Incident summary")
         st.write(result.get("summary", ""))
         st.subheader("Likely root cause")
@@ -267,6 +280,16 @@ with investigate:
             result.get("category"),
             st.session_state.get("incident_log_text", "")
         )
+        st.session_state["impact_level"] = impact["level"]
+        priority = score_priority(
+            result.get("severity"),
+            impact["level"],
+            st.session_state.get("recurrence_count", 1),
+            0
+        )
+        sla_col1, sla_col2 = st.columns(2)
+        sla_col1.metric("Updated priority", priority["priority"])
+        sla_col2.metric("SLA risk status", priority["sla_status"])
         impact_col1, impact_col2 = st.columns(2)
         impact_col1.metric("Potential impact level", impact["level"])
         impact_col2.metric("Matched impact signals", len(impact["matched_signals"]))
