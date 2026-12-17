@@ -56,6 +56,7 @@ from dependency_map import trace_dependency_chain
 from ai_guardrails import sanitize_ai_result
 from root_cause_engine import analyze_root_cause
 from incident_priority import score_priority
+from azure_logs import fetch_workspace_logs
 
 
 def recurrence_count(fingerprint):
@@ -154,6 +155,35 @@ st.caption("AI-powered incident investigation · Evidence-based root cause analy
 investigate, history, about = st.tabs(["🔎 Investigate", "🧠 Incident Memory", "ℹ️ About"])
 
 with investigate:
+    with st.expander("☁️ Azure Monitor — read-only log ingestion"):
+        st.caption("Connect to an Azure Log Analytics workspace using your signed-in Azure identity. Requires Azure CLI login and Log Analytics Reader permission.")
+        workspace_id = st.text_input(
+            "Log Analytics workspace ID",
+            value=config("AZURE_LOG_ANALYTICS_WORKSPACE_ID"),
+            help="Use the workspace GUID. You can also set AZURE_LOG_ANALYTICS_WORKSPACE_ID in Streamlit secrets."
+        )
+        default_kql = """AppTraces
+| where TimeGenerated > ago(1h)
+| project TimeGenerated, SeverityLevel, Message
+| order by TimeGenerated desc
+| take 200"""
+        kql_query = st.text_area("Kusto Query Language (KQL)", value=default_kql, height=130)
+        if st.button("Fetch Azure logs", use_container_width=True):
+            if not workspace_id.strip():
+                st.warning("Enter your Log Analytics workspace ID.")
+            elif not kql_query.strip():
+                st.warning("Enter a KQL query.")
+            else:
+                with st.spinner("Querying Azure Log Analytics (read-only)..."):
+                    azure_content, azure_status = fetch_workspace_logs(workspace_id.strip(), kql_query.strip())
+                if azure_content:
+                    st.session_state["incident_log_input"] = azure_content
+                    st.session_state["azure_log_source"] = True
+                    st.success(azure_status + " Logs are loaded below; click Analyze incident to investigate them.")
+                    st.code(azure_content[:12000], language="text")
+                else:
+                    st.error(azure_status)
+
     with st.expander("🎮 Live incident simulator — generate a safe demo"):
         st.caption("Creates clearly labelled synthetic application logs. No real service is contacted or changed.")
         from incident_scenarios import SCENARIOS, build_scenario
@@ -170,7 +200,7 @@ with investigate:
     pasted = st.text_area("Or paste log content", value=st.session_state.get("demo_log_text", ""), height=180, placeholder="Paste application logs here...", key="incident_log_input")
     if st.button("Analyze incident", type="primary", use_container_width=True):
         content = pasted.strip()
-        filename = "Pasted logs"
+        filename = "Azure Monitor logs" if st.session_state.pop("azure_log_source", False) else "Pasted logs"
         if content and st.session_state.get("demo_log_text") == content:
             filename = "Simulated demo: " + st.session_state.get("demo_scenario_name", "incident")
 
