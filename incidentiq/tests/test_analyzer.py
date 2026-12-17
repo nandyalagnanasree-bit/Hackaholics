@@ -8,6 +8,7 @@ class IncidentAnalysisTests(unittest.TestCase):
         result = analyze_rules("ERROR Database connection failed")
         self.assertEqual(result["category"], "Database / storage")
         self.assertEqual(result["severity"], "High")
+        self.assertIn("database", result["matched_signals"])
         self.assertIn("ERROR Database connection failed", result["evidence"])
 
     def test_memory_exhaustion_is_detected(self):
@@ -27,11 +28,13 @@ class IncidentAnalysisTests(unittest.TestCase):
         result = analyze_rules("ERROR: unusual subsystem event")
         self.assertEqual(result["category"], "Unclassified incident")
         self.assertTrue(result["recommendations"])
+        self.assertEqual(result["confidence"], 0.20)
 
     def test_no_error_is_low_severity(self):
         result = analyze_rules("INFO: service started successfully")
         self.assertEqual(result["severity"], "Low")
         self.assertEqual(result["error_count"], 0)
+        self.assertEqual(result["confidence"], 0.0)
 
     def test_fingerprint_normalizes_timestamps_and_numbers(self):
         first = "2026-12-16 10:00:01 ERROR request 123 failed"
@@ -42,6 +45,17 @@ class IncidentAnalysisTests(unittest.TestCase):
         first = incident_fingerprint("ERROR database unavailable")
         second = incident_fingerprint("ERROR permission denied")
         self.assertNotEqual(first, second)
+
+    def test_confidence_increases_with_matching_signals(self):
+        one = analyze_rules("ERROR database unavailable")
+        several = analyze_rules("ERROR database SQL connection pool unavailable")
+        self.assertGreater(several["confidence"], one["confidence"])
+
+    def test_multiple_failure_areas_are_reported(self):
+        result = analyze_rules("ERROR database connection timeout")
+        self.assertEqual(result["category"], "Database / storage")
+        self.assertTrue(result["alternative_hypotheses"])
+        self.assertEqual(result["alternative_hypotheses"][0]["category"], "Network / timeout")
 
 
 if __name__ == "__main__":
