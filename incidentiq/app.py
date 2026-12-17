@@ -53,6 +53,7 @@ from analyzer import analyze_rules, build_timeline, incident_fingerprint
 from correlation import correlate_incidents
 from impact import estimate_blast_radius
 from dependency_map import trace_dependency_chain
+from ai_guardrails import sanitize_ai_result
 
 
 def recurrence_count(fingerprint):
@@ -78,8 +79,8 @@ def analyze_gemini(log_text, fallback):
         raw = (response.text or "").strip()
         raw = re.sub(r"^\x60{3}(?:json)?|\x60{3}$", "", raw, flags=re.I).strip()
         result = json.loads(raw)
-        result["error_count"] = fallback["error_count"]
-        return result, "Gemini AI analysis completed."
+        result = sanitize_ai_result(result, fallback, log_text)
+        return result, "Gemini AI analysis completed with evidence validation."
     except Exception as exc:
         return fallback, f"Gemini unavailable; rule-based analysis shown. Details: {exc}"
 
