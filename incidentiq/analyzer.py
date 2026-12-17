@@ -4,7 +4,7 @@ import re
 
 def analyze_rules(log_text):
     """Rank incident categories using observable log signals, not a first-match shortcut."""
-    pattern = re.compile(r"\\b(error|exception|failed|failure|critical|fatal|traceback|panic|timeout)\\b", re.I)
+    pattern = re.compile(r"\b(error|exception|failed|failure|critical|fatal|traceback|panic|timeout)\b", re.I)
     evidence = [line.strip() for line in log_text.splitlines() if pattern.search(line)]
     text = log_text.lower()
     categories = [
@@ -75,8 +75,8 @@ def incident_fingerprint(log_text):
     """Stable SHA-256 fingerprint to group recurring log signatures."""
     normalized = []
     for line in log_text.splitlines():
-        line = re.sub(r"\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}", "<TIMESTAMP>", line)
-        line = re.sub(r"\\b\\d+\\b", "<N>", line)
+        line = re.sub(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", "<TIMESTAMP>", line)
+        line = re.sub(r"\b\d+\b", "<N>", line)
         normalized.append(line.strip().lower())
     signature = "\\n".join(line for line in normalized if line)
     return hashlib.sha256(signature.encode("utf-8")).hexdigest()[:16]
