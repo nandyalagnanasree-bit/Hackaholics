@@ -57,6 +57,7 @@ from ai_guardrails import sanitize_ai_result
 from root_cause_engine import analyze_root_cause
 from incident_priority import score_priority
 from azure_logs import fetch_workspace_logs
+from postmortem import build_postmortem
 
 
 def recurrence_count(fingerprint):
@@ -376,6 +377,18 @@ with investigate:
         st.caption(f"Incident ID: #{st.session_state.get('incident_id', '—')} · Fingerprint: {result.get('fingerprint', 'unavailable')}")
         report = {"incident_id": st.session_state.get("incident_id"), "generated_at": datetime.now().isoformat(timespec="seconds"), "analysis": result, "analysis_status": st.session_state.get("incident_status"), "notice": "AI root causes are hypotheses. Validate evidence and recommendations before taking action."}
         st.download_button("⬇️ Download incident report (JSON)", data=json.dumps(report, indent=2), file_name=f"incidentiq-report-{st.session_state.get('incident_id', 'latest')}.json", mime="application/json")
+        postmortem = build_postmortem(
+            st.session_state.get("incident_id"), filename, result, timeline_events,
+            impact, root_analysis, st.session_state.get("incident_status", "Rule-based analysis")
+        )
+        with st.expander("📄 Preview incident postmortem", expanded=False):
+            st.markdown(postmortem)
+            st.download_button(
+                "⬇️ Download postmortem (Markdown)",
+                data=postmortem,
+                file_name="incidentiq-postmortem-" + str(st.session_state.get("incident_id", "latest")) + ".md",
+                mime="text/markdown"
+            )
 
         with st.expander("🛡️ Human-approved remediation plan"):
             st.caption("Select the actions you have reviewed. IncidentIQ records approval for audit purposes; it never runs commands or changes production systems.")
