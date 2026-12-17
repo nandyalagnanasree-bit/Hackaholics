@@ -2,6 +2,8 @@
 
 The graph is a demo topology, not discovered production infrastructure.
 """
+from category_utils import normalize_category
+
 DEPENDENCY_MAP = {
     "Database / storage": {
         "root": "Database",
@@ -52,7 +54,7 @@ DEPENDENCY_MAP = {
 
 def trace_dependency_chain(category):
     """Return illustrative chains and unique downstream nodes for a category."""
-    mapping = DEPENDENCY_MAP.get(str(category or ""))
+    mapping = DEPENDENCY_MAP.get(normalize_category(category))
     if not mapping:
         return {
             "root": "Unknown component",
