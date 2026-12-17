@@ -9,6 +9,11 @@ import pandas as pd
 import streamlit as st
 
 try:
+    from hindsight_client import Hindsight
+except ImportError:
+    Hindsight = None
+
+try:
     from google import genai
 except ImportError:
     genai = None
@@ -83,6 +88,46 @@ def analyze_gemini(log_text, fallback):
     except Exception as exc:
         return fallback, f"Gemini unavailable; rule-based analysis shown. Details: {exc}"
 
+def hindsight_client():
+    if Hindsight is None:
+        return None
+    base_url = config("HINDSIGHT_BASE_URL", "http://localhost:8888")
+    api_key = config("HINDSIGHT_API_KEY")
+    try:
+        return Hindsight(base_url=base_url, api_key=api_key) if api_key else Hindsight(base_url=base_url)
+    except Exception:
+        return None
+
+def memory_recall(query):
+    client = hindsight_client()
+    if not client:
+        return None, "Hindsight is not reachable. Start its Docker container to enable long-term memory."
+    try:
+        bank = config("HINDSIGHT_BANK_ID", "incidentiq-memory")
+        response = client.recall(bank_id=bank, query=query)
+        results = getattr(response, "results", None)
+        if results is None and isinstance(response, dict):
+            results = response.get("results", [])
+        memories = []
+        for item in (results or []):
+            if isinstance(item, dict):
+                memories.append(item.get("text") or item.get("content") or str(item))
+            else:
+                memories.append(getattr(item, "text", str(item)))
+        return memories, "Hindsight memory search completed."
+    except Exception as exc:
+        return None, f"Hindsight recall failed: {exc}"
+
+def memory_retain(content):
+    client = hindsight_client()
+    if not client:
+        return False, "Hindsight is not reachable; this resolution remains saved in local SQLite."
+    try:
+        client.retain(bank_id=config("HINDSIGHT_BANK_ID", "incidentiq-memory"), content=content)
+        return True, "Verified resolution retained in Hindsight."
+    except Exception as exc:
+        return False, f"Local save succeeded, but Hindsight retain failed: {exc}"
+
 def save_incident(filename, result):
     con = database()
     con.execute(
@@ -136,6 +181,20 @@ with investigate:
         st.subheader("Recommended actions")
         for item in result.get("recommendations", []):
             st.markdown("- " + str(item))
+
+        with st.expander("🧠 Search Hindsight for similar past incidents"):
+            if st.button("Recall related memories"):
+                question = f"Have we seen an incident like {result.get('category')}? Root cause: {result.get('root_cause')}"
+                memories, message = memory_recall(question)
+                st.session_state["recalled_memories"] = memories
+                st.session_state["recall_message"] = message
+            if "recall_message" in st.session_state:
+                st.caption(st.session_state["recall_message"])
+                if st.session_state.get("recalled_memories"):
+                    for memory in st.session_state["recalled_memories"]:
+                        st.write("• " + str(memory))
+                elif st.session_state.get("recalled_memories") == []:
+                    st.info("No related memories found yet. Save a verified resolution to build memory.")
         with st.expander("Save the confirmed resolution"):
             resolution = st.text_area("What actually fixed this incident?")
             if st.button("Save verified resolution"):
@@ -149,7 +208,15 @@ with investigate:
                     )
                     con.commit()
                     con.close()
-                    st.success("Verified resolution saved to local incident memory.")
+                    ok, memory_message = memory_retain(
+                        f"Verified IncidentIQ incident. Category: {result.get('category')}. "
+                        f"Root cause hypothesis: {result.get('root_cause')}. "
+                        f"Confirmed resolution: {resolution.strip()}"
+                    )
+                    if ok:
+                        st.success("Verified resolution saved locally and retained in Hindsight.")
+                    else:
+                        st.warning(memory_message)
 
 with history:
     st.subheader("Past incidents and verified fixes")
