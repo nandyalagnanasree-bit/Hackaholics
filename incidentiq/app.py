@@ -36,6 +36,13 @@ def database():
         created_at TEXT, filename TEXT, severity TEXT, category TEXT,
         summary TEXT, root_cause TEXT, resolution TEXT, verified INTEGER DEFAULT 0, fingerprint TEXT
     )""")
+    con.execute("""CREATE TABLE IF NOT EXISTS action_approvals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        incident_id INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        approved_at TEXT NOT NULL,
+        approver TEXT NOT NULL DEFAULT 'Operator'
+    )""")
     columns = {row[1] for row in con.execute("PRAGMA table_info(incidents)").fetchall()}
     if "fingerprint" not in columns:
         con.execute("ALTER TABLE incidents ADD COLUMN fingerprint TEXT")
@@ -148,6 +155,17 @@ def memory_retain(content):
     except Exception as exc:
         return False, f"Local save succeeded, but Hindsight retain failed: {exc}"
 
+def save_approved_actions(incident_id, actions, approver):
+    con = database()
+    stamp = datetime.now().isoformat(timespec="seconds")
+    for action in actions:
+        con.execute(
+            "INSERT INTO action_approvals(incident_id,action,approved_at,approver) VALUES(?,?,?,?)",
+            (incident_id, action, stamp, approver.strip() or "Operator")
+        )
+    con.commit()
+    con.close()
+
 def save_incident(filename, result):
     con = database()
     cursor = con.execute(
@@ -210,6 +228,18 @@ with investigate:
         st.caption(f"Incident ID: #{st.session_state.get('incident_id', '—')} · Fingerprint: {result.get('fingerprint', 'unavailable')}")
         report = {"incident_id": st.session_state.get("incident_id"), "generated_at": datetime.now().isoformat(timespec="seconds"), "analysis": result, "analysis_status": st.session_state.get("incident_status"), "notice": "AI root causes are hypotheses. Validate evidence and recommendations before taking action."}
         st.download_button("⬇️ Download incident report (JSON)", data=json.dumps(report, indent=2), file_name=f"incidentiq-report-{st.session_state.get('incident_id', 'latest')}.json", mime="application/json")
+
+        with st.expander("🛡️ Human-approved remediation plan"):
+            st.caption("Select the actions you have reviewed. IncidentIQ records approval for audit purposes; it never runs commands or changes production systems.")
+            selected_actions = []
+            for index, action in enumerate(result.get("recommendations", [])):
+                if st.checkbox(str(action), key=f"approve_action_{st.session_state.get('incident_id')}_{index}"):
+                    selected_actions.append(str(action))
+            approver = st.text_input("Approver / operator", value="Operator", key=f"approver_{st.session_state.get('incident_id')}")
+            confirmed = st.checkbox("I reviewed these actions and approve recording this plan.", key=f"confirm_plan_{st.session_state.get('incident_id')}")
+            if st.button("Record approved remediation plan", key=f"record_plan_{st.session_state.get('incident_id')}", disabled=not (selected_actions and confirmed)):
+                save_approved_actions(st.session_state.get("incident_id"), selected_actions, approver)
+                st.success(f"Recorded {len(selected_actions)} approved action(s). No action was executed.")
 
         with st.expander("🧠 Search Hindsight for similar past incidents"):
             if st.button("Recall related memories"):
@@ -285,6 +315,17 @@ with history:
                         st.success("Verified fix: " + row[7])
     else:
         st.info("No incidents saved yet. Analyze a log to create the first record.")
+        st.subheader("Remediation approval audit trail")
+        con = database()
+        approvals = con.execute(
+            "SELECT incident_id,action,approved_at,approver FROM action_approvals ORDER BY id DESC"
+        ).fetchall()
+        con.close()
+        if approvals:
+            audit_frame = pd.DataFrame(approvals, columns=["Incident ID", "Approved action", "Approved at", "Approver"])
+            st.dataframe(audit_frame, use_container_width=True, hide_index=True)
+        else:
+            st.info("No remediation plans have been approved yet.")
 
 with about:
     st.write("IncidentIQ combines log parsing, Gemini-assisted reasoning, and persistent SQLite incident history.")
@@ -292,4 +333,5 @@ with about:
     st.write("Hindsight provides long-term incident recall; SQLite maintains the local incident record.")
     st.write("Each investigation receives a stable fingerprint to help group recurring log signatures.")
     st.write("Investigation reports can be exported as JSON for review and audit trails.")
+    st.write("Operators can review and approve remediation plans; approvals are logged, but actions are never executed automatically.")
     st.write("Never commit API keys, passwords, tokens, or sensitive production logs.")
